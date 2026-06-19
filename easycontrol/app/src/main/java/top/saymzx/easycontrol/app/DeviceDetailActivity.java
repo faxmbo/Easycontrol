@@ -12,7 +12,7 @@ import android.view.View;
 import android.widget.ArrayAdapter;
 import android.widget.Toast;
 
-import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 import top.saymzx.easycontrol.app.databinding.ActivityDeviceDetailBinding;
@@ -21,8 +21,8 @@ import top.saymzx.easycontrol.app.databinding.ItemScanAddressListBinding;
 import top.saymzx.easycontrol.app.databinding.ItemTextBinding;
 import top.saymzx.easycontrol.app.entity.AppData;
 import top.saymzx.easycontrol.app.entity.Device;
+import top.saymzx.easycontrol.app.helper.MdnsScanner;
 import top.saymzx.easycontrol.app.helper.MyBroadcastReceiver;
-import top.saymzx.easycontrol.app.helper.PublicTools;
 import top.saymzx.easycontrol.app.helper.ViewTools;
 
 public class DeviceDetailActivity extends Activity {
@@ -137,19 +137,24 @@ public class DeviceDetailActivity extends Activity {
     });
   }
 
-  // 扫描局域网地址
+  // 扫描局域网地址（mDNS）
   private void scanAddress() {
     Pair<ItemLoadingBinding, Dialog> loading = ViewTools.createLoading(this);
     loading.second.show();
     new Thread(() -> {
-      ArrayList<String> scannedAddresses = PublicTools.scanAddress();
+      // 使用mDNS扫描_adb._tcp服务，收集服务名后resolve拿IP端口
+      List<MdnsScanner.MdnsDevice> scannedDevices = MdnsScanner.scan();
       loading.second.cancel();
       AppData.uiHandler.post(() -> {
         ItemScanAddressListBinding scanAddressListView = ItemScanAddressListBinding.inflate(LayoutInflater.from(this));
         Dialog dialog = ViewTools.createDialog(this, true, scanAddressListView.getRoot());
-        for (String i : scannedAddresses) {
-          ItemTextBinding text = ViewTools.createTextCard(this, i, () -> {
-            activityDeviceDetailBinding.address.setText(i);
+        for (MdnsScanner.MdnsDevice d : scannedDevices) {
+          // 列表展示：adb-NAME(ip:port)，与adb mdns services一致
+          String display = d.name + "(" + d.host + ":" + d.port + ")";
+          ItemTextBinding text = ViewTools.createTextCard(this, display, () -> {
+            // 存储地址使用mDNS名称，下次连接从mDNS即取即用获取IP；端口用mDNS返回的端口
+            activityDeviceDetailBinding.address.setText(d.name);
+            activityDeviceDetailBinding.adbPort.setText(String.valueOf(d.port));
             dialog.cancel();
           });
           scanAddressListView.list.addView(text.getRoot());

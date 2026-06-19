@@ -50,7 +50,7 @@
   <string name="device_name_hint">不可为空</string>
   <string name="device_address">地址</string>
   <string name="device_scan_device_list">找到以下地址(点击填充)</string>
-  <string name="device_address_hint">支持IPv4/v6地址、域名</string>
+  <string name="device_address_hint">支持mDNS名称(adb-xxx)、IPv4/v6地址、域名</string>
   <string name="device_start_app">单应用投屏</string>
   <string name="device_start_app_hint">为空则镜像投屏</string>
   <string name="device_adb_port">ADB 端口</string>

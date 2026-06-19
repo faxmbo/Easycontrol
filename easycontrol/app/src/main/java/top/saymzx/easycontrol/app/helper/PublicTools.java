@@ -15,16 +15,9 @@ import java.io.IOException;
 import java.net.Inet4Address;
 import java.net.Inet6Address;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
-import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Enumeration;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 import top.saymzx.easycontrol.app.R;
 import top.saymzx.easycontrol.app.adb.AdbBase64;
@@ -40,6 +33,13 @@ public class PublicTools {
 
   // 解析地址
   public static String getIp(String address) throws IOException {
+    // mDNS名称（adb-xxx）：连接时即取即用，从mDNS实时解析IP
+    if (MdnsScanner.isMdnsName(address)) {
+      Log.e("Easycontrol_mdns", "getIp 通过mDNS解析: " + address);
+      String host = MdnsScanner.resolveHost(address, 5000);
+      if (host == null) throw new IOException("mDNS resolve failed: " + address);
+      return host;
+    }
     if (address.contains("*")) {
       if (address.equals("*gateway*")) address = getGateway();
       if (address.contains("*netAddress*")) address = address.replace("*netAddress*", getNetAddress());
@@ -171,37 +171,6 @@ public class PublicTools {
     return screenSize;
   }
 
-  // 扫描局域网设备
-  public static ArrayList<String> scanAddress() {
-    ArrayList<String> scannedAddresses = new ArrayList<>();
-    ExecutorService executor = Executors.newFixedThreadPool(256);
-    ArrayList<String> ipv4List = getLocalIp().first;
-    for (String ipv4 : ipv4List) {
-      Matcher matcher = Pattern.compile("(\\d+\\.\\d+\\.\\d+)").matcher(ipv4);
-      if (matcher.find()) {
-        String subnet = matcher.group(1);
-        for (int i = 1; i <= 255; i++) {
-          String host = subnet + "." + i;
-          executor.execute(() -> {
-            try {
-              Socket socket = new Socket();
-              socket.connect(new InetSocketAddress(host, 5555), 800);
-              socket.close();
-              // 标注本机
-              scannedAddresses.add(host + (host.equals(ipv4) ? " (" + AppData.applicationContext.getString(R.string.main_scan_device_local) + ")" : ""));
-            } catch (Exception ignored) {
-            }
-          });
-        }
-      }
-    }
-    executor.shutdown();
-    try {
-      while (!executor.awaitTermination(1, TimeUnit.SECONDS)) {
-      }
-    } catch (InterruptedException ignored) {
-    }
-    return scannedAddresses;
-  }
+  // 扫描局域网设备已改为mDNS扫描，见 MdnsScanner.scan
 
 }
